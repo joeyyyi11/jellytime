@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>旅行记忆 · 梦核小店</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Three.js 画布容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- 顶部加载进度 -->
+  <div id="loader" class="loader">
+    <div class="loader-text">正在打开店门…</div>
+    <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+  </div>
+
+  <!-- 操作提示 -->
+  <div id="hint" class="hint hidden">
+    <span>点击店门进入 · 拖动旋转视角</span>
+  </div>
+
+  <!-- 详情面板 -->
+  <div id="detail-panel" class="detail-panel hidden">
+    <button class="detail-close" id="detail-close">×</button>
+    <div class="detail-content">
+      <h2 class="detail-title" id="detail-title"></h2>
+      <div class="detail-gallery" id="detail-gallery"></div>
+      <p class="detail-desc" id="detail-desc"></p>
+    </div>
+  </div>
+
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
