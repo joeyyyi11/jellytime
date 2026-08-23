@@ -1,6 +1,5 @@
 /**
  * 详情面板 UI 控制
- * 展柜被点击时，从右侧滑出展示旅行详情
  */
 export class DetailPanel {
   constructor() {
@@ -21,11 +20,14 @@ export class DetailPanel {
     })
   }
 
+  isHidden() {
+    return this.panel.classList.contains('hidden')
+  }
+
   show(data) {
     this.titleEl.textContent = data.title
     this.descEl.textContent = data.description || '暂无描述'
 
-    // 画廊
     this.galleryEl.innerHTML = ''
     if (data.images && data.images.length > 0) {
       data.images.forEach((src) => {
@@ -35,7 +37,6 @@ export class DetailPanel {
         this.galleryEl.appendChild(img)
       })
     } else {
-      // 占位文字
       this.galleryEl.innerHTML = '<span>影像资料待添加</span>'
     }
 

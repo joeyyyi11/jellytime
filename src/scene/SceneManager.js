@@ -8,7 +8,6 @@ import { DetailPanel } from '../ui/DetailPanel.js'
 
 /**
  * 总场景管理器
- * 负责：初始化 Three.js、管理场景对象、处理交互、渲染循环
  */
 export class SceneManager {
   constructor(container) {
@@ -32,31 +31,32 @@ export class SceneManager {
   async init() {
     // ---------- 场景 ----------
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color(0xf0ebd8)
-    this.scene.fog = new THREE.Fog(0xf0ebd8, 12, 25)
+    this.scene.background = new THREE.Color(0xf5f0e0)
+    this.scene.fog = new THREE.Fog(0xf5f0e0, 14, 28)
 
-    // ---------- 相机 ----------
+    // ---------- 相机（店外正视大门） ----------
     this.camera = new THREE.PerspectiveCamera(
-      50,
+      45,
       window.innerWidth / window.innerHeight,
       0.1,
       100
     )
-    this.camera.position.set(0, 2.2, 8)
-    this.camera.lookAt(0, 2.2, 0)
+    this.camera.position.set(0, 1.8, 6)
+    this.camera.lookAt(0, 2.0, 0)
 
     // ---------- 渲染器 ----------
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
-      alpha: true,
+      alpha: false,
       powerPreference: 'high-performance',
     })
     this.renderer.setSize(window.innerWidth, window.innerHeight)
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.1
+    this.renderer.toneMappingExposure = 1.15
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.container.appendChild(this.renderer.domElement)
 
     // ---------- 时钟 ----------
@@ -67,14 +67,10 @@ export class SceneManager {
 
     // ---------- 建筑（店外） ----------
     this.building = new Building()
-    this.building.getObject().position.z = 0
     this.scene.add(this.building.getObject())
 
     // ---------- 店内场景 ----------
     this.interior = new ShopInterior()
-    // 店内位置：建筑后方，墙厚约 2，所以店内中心大约在 z = -3.5
-    // 让前门开口与店门对齐（店门在 z = 0.1 附近）
-    this.interior.getObject().position.y = 0
     this.scene.add(this.interior.getObject())
 
     // ---------- 展柜 ----------
@@ -86,7 +82,7 @@ export class SceneManager {
     // ---------- 地面 ----------
     this._addGround()
 
-    // ---------- 环境粒子（梦核氛围） ----------
+    // ---------- 环境粒子 ----------
     this._addParticles()
 
     // ---------- 相机控制器 ----------
@@ -95,7 +91,7 @@ export class SceneManager {
       this.renderer.domElement
     )
 
-    // ---------- 射线检测（交互） ----------
+    // ---------- 射线检测 ----------
     this.raycaster = new THREE.Raycaster()
     this.mouse = new THREE.Vector2()
 
@@ -112,67 +108,77 @@ export class SceneManager {
 
   _setupLights() {
     // 环境光
-    const ambient = new THREE.AmbientLight(0xfffff0, 0.6)
+    const ambient = new THREE.AmbientLight(0xfffff0, 0.65)
     this.scene.add(ambient)
 
-    // 主平行光（模拟日光）
-    const sunLight = new THREE.DirectionalLight(0xfff5e0, 0.9)
-    sunLight.position.set(3, 8, 5)
+    // 半球光（天空色 + 地面色）
+    const hemi = new THREE.HemisphereLight(0xfff8e8, 0xd4c8a0, 0.4)
+    this.scene.add(hemi)
+
+    // 主日光
+    const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.0)
+    sunLight.position.set(3, 8, 6)
     sunLight.castShadow = true
-    sunLight.shadow.mapSize.set(1024, 1024)
+    sunLight.shadow.mapSize.set(2048, 2048)
     sunLight.shadow.camera.near = 0.5
-    sunLight.shadow.camera.far = 20
-    sunLight.shadow.camera.left = -8
-    sunLight.shadow.camera.right = 8
-    sunLight.shadow.camera.top = 8
-    sunLight.shadow.camera.bottom = -8
+    sunLight.shadow.camera.far = 25
+    sunLight.shadow.camera.left = -10
+    sunLight.shadow.camera.right = 10
+    sunLight.shadow.camera.top = 10
+    sunLight.shadow.camera.bottom = -10
+    sunLight.shadow.bias = -0.001
     this.scene.add(sunLight)
 
-    // 补光（偏绿，呼应主色调）
+    // 补光（偏黄绿）
     const fillLight = new THREE.DirectionalLight(0xc8e0b0, 0.3)
-    fillLight.position.set(-4, 4, -2)
+    fillLight.position.set(-5, 5, 3)
     this.scene.add(fillLight)
-
-    // 底部柔和光（营造清透感）
-    const bottomLight = new THREE.PointLight(0xe6e0c0, 0.3, 10)
-    bottomLight.position.set(0, -2, 0)
-    this.scene.add(bottomLight)
   }
 
   _addGround() {
-    // 店外地面
-    const groundGeo = new THREE.PlaneGeometry(30, 15)
+    // 人行道/地面（店外 + 店内一体）
+    const groundGeo = new THREE.PlaneGeometry(30, 25)
     const groundMat = new THREE.MeshStandardMaterial({
       color: 0xe0d8b8,
       roughness: 0.95,
     })
     const ground = new THREE.Mesh(groundGeo, groundMat)
     ground.rotation.x = -Math.PI / 2
-    ground.position.y = 0
-    ground.position.z = 4
+    ground.position.set(0, 0, -2)
     ground.receiveShadow = true
     this.scene.add(ground)
+
+    // 门前步道（稍深的色块）
+    const pathGeo = new THREE.PlaneGeometry(4, 6)
+    const pathMat = new THREE.MeshStandardMaterial({
+      color: 0xd0c8a0,
+      roughness: 0.9,
+    })
+    const path = new THREE.Mesh(pathGeo, pathMat)
+    path.rotation.x = -Math.PI / 2
+    path.position.set(-2.5, 0.005, 3)
+    path.receiveShadow = true
+    this.scene.add(path)
   }
 
   _addParticles() {
-    // 漂浮的微尘/光斑，增加梦核感
-    const count = 80
+    const count = 60
     const positions = new Float32Array(count * 3)
 
     for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 12
-      positions[i * 3 + 1] = Math.random() * 6 + 0.5
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 10 - 1
+      positions[i * 3] = (Math.random() - 0.5) * 14
+      positions[i * 3 + 1] = Math.random() * 5 + 0.5
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 12 + 2
     }
 
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
 
     const mat = new THREE.PointsMaterial({
-      color: 0xfff8e0,
-      size: 0.04,
+      color: 0xfff8d0,
+      size: 0.05,
       transparent: true,
-      opacity: 0.6,
+      opacity: 0.5,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
@@ -182,13 +188,14 @@ export class SceneManager {
   }
 
   _onClick(event) {
-    // 计算标准化设备坐标
+    // 详情面板打开时不响应 3D 点击
+    if (!this.detailPanel.isHidden()) return
+
     this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1
     this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1
-
     this.raycaster.setFromCamera(this.mouse, this.camera)
 
-    // 店外状态：检测是否点到门
+    // 店外：检测门
     if (this.cameraController.state === 'exterior') {
       const intersects = this.raycaster.intersectObject(this.building.door)
       if (intersects.length > 0) {
@@ -197,7 +204,7 @@ export class SceneManager {
       }
     }
 
-    // 店内状态：检测是否点到展柜
+    // 店内：检测展柜
     if (this.cameraController.state === 'interior') {
       const hitboxes = this.interior.getAllHitboxes()
       const intersects = this.raycaster.intersectObjects(hitboxes, false)
@@ -212,50 +219,43 @@ export class SceneManager {
     this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1
     this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1
 
-    // 店外状态：悬停门时显示指针
     if (this.cameraController.state === 'exterior') {
       this.raycaster.setFromCamera(this.mouse, this.camera)
       const intersects = this.raycaster.intersectObject(this.building.door)
       document.body.style.cursor = intersects.length > 0 ? 'pointer' : 'default'
-    }
-
-    // 店内状态：悬停展柜时显示指针
-    if (this.cameraController.state === 'interior') {
-      this.raycaster.setFromCamera(this.mouse, this.camera)
-      const hitboxes = this.interior.getAllHitboxes()
-      const intersects = this.raycaster.intersectObjects(hitboxes, false)
-      document.body.style.cursor = intersects.length > 0 ? 'pointer' : 'default'
+    } else if (this.cameraController.state === 'interior') {
+      if (!this.cameraController.isDragging) {
+        this.raycaster.setFromCamera(this.mouse, this.camera)
+        const hitboxes = this.interior.getAllHitboxes()
+        const intersects = this.raycaster.intersectObjects(hitboxes, false)
+        document.body.style.cursor = intersects.length > 0 ? 'pointer' : 'grab'
+      }
     }
   }
 
   _enterShop() {
     this.cameraController.enterShop()
-    document.body.style.cursor = 'grab'
+    document.body.style.cursor = 'default'
   }
 
   _openDisplayCase(data, hitObject) {
-    // 计算展柜世界坐标
     const worldPos = new THREE.Vector3()
     hitObject.getWorldPosition(worldPos)
 
-    // 获取展柜的世界旋转角
-    const worldRot = new THREE.Euler()
-    hitObject.getWorldQuaternion(new THREE.Quaternion()).toEuler(worldRot)
+    const worldQuat = new THREE.Quaternion()
+    hitObject.getWorldQuaternion(worldQuat)
+    const worldEuler = new THREE.Euler().setFromQuaternion(worldQuat)
 
-    // 聚焦到展柜
-    this.cameraController.focusOnDisplayCase(worldPos, worldRot.y)
+    this.cameraController.focusOnDisplayCase(worldPos, worldEuler.y)
 
-    // 显示详情面板
     setTimeout(() => {
       this.detailPanel.show(data)
-    }, 800)
+    }, 700)
 
     document.body.style.cursor = 'default'
 
-    // 关闭事件
     this.detailPanel.onClose(() => {
       this.cameraController.returnToInterior()
-      document.body.style.cursor = 'grab'
     })
   }
 
@@ -264,21 +264,20 @@ export class SceneManager {
 
     const delta = this.clock.getDelta()
 
-    // 相机更新
     if (this.cameraController) {
       this.cameraController.update(delta)
     }
 
-    // 粒子漂浮
+    // 粒子缓慢漂浮
     if (this.particles) {
       const positions = this.particles.geometry.attributes.position
       const time = this.clock.elapsedTime
       for (let i = 0; i < positions.count; i++) {
         const y = positions.getY(i)
-        positions.setY(i, y + Math.sin(time * 0.5 + i) * 0.002)
+        positions.setY(i, y + Math.sin(time * 0.5 + i) * 0.0015)
       }
       positions.needsUpdate = true
-      this.particles.rotation.y += 0.0005
+      this.particles.rotation.y += 0.0003
     }
 
     this.renderer.render(this.scene, this.camera)
